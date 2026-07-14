@@ -1,0 +1,6 @@
+/tankerweb
+/dist/
+.DS_Store
+
+# Screenshots live in docs/ and are committed; stray captures elsewhere are not.
+/*.png

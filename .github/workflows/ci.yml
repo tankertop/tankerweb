@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...
+
+      # The front end has no build step, but it is embedded in the binary, so a
+      # syntax error in an ES module would ship silently and only fail in the
+      # browser. Parse every module here instead.
+      - name: check the front end parses
+        run: |
+          for f in internal/server/web/js/*.js; do
+            node --input-type=module --check < "$f" || exit 1
+          done

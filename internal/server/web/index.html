@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-theme="tokyonight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tankerweb</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='14'>⎈</text></svg>">
+</head>
+<body>
+
+<header id="header">
+  <div class="brand">
+    <span class="logo">⎈</span>
+    <span class="name">tankerweb</span>
+    <span id="ctx" class="ctx">connecting…</span>
+    <span id="demo" class="badge" hidden>demo</span>
+    <span id="docker" class="badge" hidden>docker</span>
+    <span id="nometrics" class="badge warn" hidden>metrics-server off</span>
+    <span id="live" class="live off">connecting…</span>
+    <span class="badge ro" title="This server never mutates the cluster. Delete, restart, scale and exec are not routed.">read-only</span>
+  </div>
+
+  <div class="meters">
+    <div class="meter-box">
+      <div class="meter-head">
+        <span class="meter-label">CPU</span>
+        <span id="cpu-pct" class="meter-pct">—</span>
+        <span id="cpu-abs" class="meter-abs"></span>
+      </div>
+      <canvas id="g-cpu" class="hgraph"></canvas>
+    </div>
+    <div class="meter-box">
+      <div class="meter-head">
+        <span class="meter-label">MEM</span>
+        <span id="mem-pct" class="meter-pct">—</span>
+        <span id="mem-abs" class="meter-abs"></span>
+      </div>
+      <canvas id="g-mem" class="hgraph"></canvas>
+    </div>
+    <div id="stats" class="stats"></div>
+  </div>
+
+  <!-- The context band: where the weight is, and when things went wrong. -->
+  <div id="band">
+    <div class="band-col">
+      <div class="band-head">NAMESPACES <span class="dim">— click to filter everything</span></div>
+      <div id="nsbar" class="nsbar"></div>
+    </div>
+    <div class="band-col band-time">
+      <div class="band-head">LAST HOUR <span class="dim">— line it up against the graphs above</span></div>
+      <canvas id="timeline" class="timeline"></canvas>
+    </div>
+  </div>
+</header>
+
+<div id="bar">
+  <nav id="nav"></nav>
+  <div class="bar-right">
+    <input id="filter" class="filter" placeholder="/ filter namespace, pod, workload, node…" spellcheck="false">
+    <button id="sort-btn" class="ctl" hidden>sort: cpu</button>
+    <button id="band-btn" class="ctl" title="show/hide the context band (b)">band</button>
+    <button id="theme-btn" class="ctl" title="cycle theme (T)">theme</button>
+    <button id="help-btn" class="ctl" title="help (?)">?</button>
+  </div>
+</div>
+
+<main>
+  <section id="main">
+    <div id="graph-wrap">
+      <div id="ns-chips" class="ns-chips"></div>
+      <canvas id="graph"></canvas>
+      <div id="graph-tip" hidden></div>
+      <div class="graph-legend">
+        <span><i class="ln route"></i> HTTP route</span>
+        <span><i class="ln select"></i> selects</span>
+        <span><i class="ln sched"></i> scheduled on</span>
+        <span><i class="ln broken"></i> broken — nothing ready behind it</span>
+        <span class="hint">a namespace is one box until you <b>click</b> it · <b>f</b> fit · <b>c</b> collapse all</span>
+      </div>
+    </div>
+
+    <div id="map-wrap" hidden>
+      <div class="map-ctl">
+        <span class="dim">area</span>
+        <button class="mbtn on" data-size="mem">memory</button>
+        <button class="mbtn" data-size="cpu">cpu</button>
+        <span class="dim sep">colour</span>
+        <button class="mbtn on" data-colour="health">health</button>
+        <button class="mbtn" data-colour="mem">% of limit</button>
+        <button class="mbtn" data-colour="cpu">cpu</button>
+        <span class="hint">every pod, sized by what it consumes — the biggest cell is eating your node</span>
+      </div>
+      <canvas id="map"></canvas>
+      <div id="map-tip" hidden></div>
+    </div>
+
+    <div id="list" hidden></div>
+  </section>
+
+  <aside id="detail"></aside>
+</main>
+
+<div id="help" hidden>
+  <div class="help-box">
+    <div class="help-head">
+      <h2>tankerweb</h2>
+      <button id="help-close" class="ctl">close</button>
+    </div>
+
+    <p class="help-lede">
+      The same cluster view as <b>tankertop</b>, in a browser. It shows what a cluster
+      will not volunteer: which pods have no memory limit, which are about to be
+      OOM-killed, which are using far more than they reserved, and which services are
+      routing traffic into nothing. It is <b>read-only</b> — it cannot delete, restart,
+      scale or exec.
+    </p>
+
+    <h3>Views</h3>
+    <table>
+      <tr><td><kbd>1</kbd></td><td><b>topology</b> — ingress → service → workload → node. Left to right is the request path. Each namespace is <b>one box</b> until you click it, so a 141-object cluster starts as six boxes. A red dashed edge is a route into something with nothing ready behind it.</td></tr>
+      <tr><td><kbd>2</kbd></td><td><b>workloads</b> — namespace ▸ workload ▸ pod, with totals on every header. Fold it all and the cluster fits on one screen without losing a number.</td></tr>
+      <tr><td><kbd>3</kbd></td><td><b>map</b> — every running pod as one cell. Area is what it consumes, colour is how it is doing, so the pod eating your node is physically the biggest thing on screen and needs no sorting to find.</td></tr>
+      <tr><td><kbd>4</kbd></td><td><b>pressure</b> — ranked by what breaks next: memory headroom, missing limits, missing requests.</td></tr>
+      <tr><td><kbd>5</kbd></td><td><b>network</b> — services and the pods actually behind them, ingress routes, policies.</td></tr>
+      <tr><td><kbd>6</kbd></td><td><b>events</b> — what the control plane has been complaining about.</td></tr>
+      <tr><td><kbd>7</kbd></td><td><b>nodes</b> — used / requested / allocatable, and where that is overcommitted.</td></tr>
+    </table>
+
+    <h3>Keys</h3>
+    <table>
+      <tr><td><kbd>/</kbd></td><td>filter everything</td></tr>
+      <tr><td><kbd>o</kbd></td><td>cycle sort (workloads)</td></tr>
+      <tr><td><kbd>N</kbd></td><td>fold / unfold every namespace</td></tr>
+      <tr><td><kbd>c</kbd></td><td>collapse every namespace back to one box (topology)</td></tr>
+      <tr><td><kbd>e</kbd></td><td>swap the detail pane between logs and environment</td></tr>
+      <tr><td><kbd>f</kbd></td><td>fit the graph to the window</td></tr>
+      <tr><td><kbd>b</kbd></td><td>show / hide the context band</td></tr>
+      <tr><td><kbd>T</kbd></td><td>cycle theme — five dark, one light</td></tr>
+      <tr><td><kbd>esc</kbd></td><td>clear the filter</td></tr>
+    </table>
+
+    <h3>How to read it</h3>
+    <ul>
+      <li><b>Sparklines</b> carry two facts at once. The <i>shape</i> is scaled to that row's own range, so even an idle pod shows its trend; the <i>colour</i> is scaled to the busiest pod on screen, so a red line is genuinely busy. Shape tells you what is <i>changing</i>, colour tells you what is <i>big</i>.</li>
+      <li><b>Meters</b> always show the whole green→red ramp. The bright part is where you are; the ghost ahead of it is how much room is left. The tick mark is what was <i>requested</i> — when the fill runs past the tick, something is using more than it reserved.</li>
+      <li><b>u / req / lim</b> — used, requested, limit. A limit of <b>∞</b> means none is set: that pod can take the node down with it. Requests are what the scheduler believes; usage is the truth.</li>
+      <li><b>Environment</b> is shown twice: what the pod spec <i>declares</i> (with indirect values naming their source, <code>DATABASE_URL ← secret db-creds/url</code>) and what the process actually <i>sees</i>. The gap between them is where the bug usually is.</li>
+      <li>An unknown pod status is coloured <b>red</b>, never green. A state we do not recognise is not a state we should reassure you about.</li>
+    </ul>
+  </div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
